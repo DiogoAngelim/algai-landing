@@ -84,3 +84,40 @@ if ('IntersectionObserver' in window) {
 document.querySelectorAll('details').forEach(el => el.addEventListener('toggle', () => {
   if (el.open) reveal(el.querySelector('p'));
 }));
+
+get('feature').addEventListener('click', event => {
+  const control = event.target.closest('.sample-control');
+  if (!control) return;
+  const sample = control.closest('.experiment');
+  const active = control.getAttribute('aria-pressed') !== 'true';
+  const output = sample.querySelector('.sample-output');
+  sample.classList.toggle('changed', active);
+  control.setAttribute('aria-pressed', String(active));
+  control.textContent = active ? sample.dataset.undo : sample.dataset.action;
+  output.textContent = active ? sample.dataset.after : sample.dataset.before;
+  if (active && sample.classList.contains('reading')) {
+    const highlight = document.createElement('mark');
+    highlight.textContent = 'sunlight';
+    output.replaceChildren('Plants use ', highlight, ' to make food.');
+  }
+  reveal(output);
+});
+
+const conversation = document.querySelector('.familycard');
+const question = conversation.querySelector('h3');
+const activity = conversation.querySelector('p');
+const prompts = [
+  [question.textContent, activity.textContent],
+  ['“What would change if the bars were different sizes?”',
+    'Draw one short bar and one long bar. Shade half of each and compare the amounts.'],
+  ['“Can you show me another fraction equal to two thirds?”',
+    'Split each third in half. Count the shaded pieces again and explain why the amount stayed the same.']
+];
+let promptIndex = 0;
+question.setAttribute('aria-live', 'polite');
+conversation.querySelector('.cardturn').addEventListener('click', () => {
+  promptIndex = (promptIndex + 1) % prompts.length;
+  [question.textContent, activity.textContent] = prompts[promptIndex];
+  reveal(question);
+  reveal(activity);
+});
