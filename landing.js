@@ -72,14 +72,52 @@ advance.addEventListener('click', () => {
   if (!step) prediction = '';
   renderStep();
 });
-if ('IntersectionObserver' in window) {
+// Progressive scroll choreography: static content is always available.
+const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+if ('IntersectionObserver' in window && typeof Element.prototype.animate === 'function') {
+  const activeScrollAnimations = new Map();
+  const groups = [
+    ['.pitch > .eyebrow,.pitch > h1,.pitch > .dek,.pitch > .actions', 35],
+    ['.studio', 0],
+    ['.processgrid > article', 65],
+    ['#subjects > .wrap > .eyebrow,#subjects > .wrap > h2,#subjects > .wrap > .intro', 35],
+    ['.explore > .choices,.explore > .specimen', 60],
+    ['.familysplit > div,.familysplit > .familycard', 60],
+    ['.faqs > div:first-child', 0],
+    ['.faqs details', 45],
+    ['.closing > .wrap > .eyebrow,.closing > .wrap > h2,.closing > .wrap > p:not(.eyebrow),.closing > .wrap > .cta', 35],
+    ['footer > .wrap', 0]
+  ];
+  const delays = new Map();
   const observer = new IntersectionObserver(entries => {
-    for (const entry of entries) if (entry.isIntersecting) {
-      reveal(entry.target);
-      observer.unobserve(entry.target);
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const element = entry.target;
+      observer.unobserve(element);
+      if (motionPreference.matches || element.contains(document.activeElement)) continue;
+      const animation = element.animate(
+        [{opacity: 0.42, translate: '0 14px'}, {opacity: 1, translate: '0 0'}],
+        {duration: 420, delay: delays.get(element) || 0, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards'}
+      );
+      activeScrollAnimations.set(element, animation);
+      const cleanup = () => { if (activeScrollAnimations.get(element) === animation) activeScrollAnimations.delete(element); };
+      animation.onfinish = cleanup;
+      animation.oncancel = cleanup;
     }
-  }, {threshold: .15});
-  document.querySelectorAll('.processgrid article,.section h2,.familycard,.closing h2').forEach(el => observer.observe(el));
+  }, {threshold: 0.01, rootMargin: '0px 0px -12px 0px'});
+  groups.forEach(([selector, interval]) => document.querySelectorAll(selector).forEach((element, index) => {
+    delays.set(element, Math.min(index * interval, 150));
+    observer.observe(element);
+  }));
+  // Never let an entrance animation delay keyboard access or reduced-motion changes.
+  document.addEventListener('focusin', event => {
+    for (const [element, animation] of activeScrollAnimations) {
+      if (element.contains(event.target)) animation.cancel();
+    }
+  });
+  motionPreference.addEventListener?.('change', event => {
+    if (event.matches) for (const animation of activeScrollAnimations.values()) animation.cancel();
+  });
 }
 document.querySelectorAll('details').forEach(el => el.addEventListener('toggle', () => {
   if (el.open) reveal(el.querySelector('p'));
